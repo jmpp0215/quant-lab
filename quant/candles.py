@@ -1,7 +1,7 @@
 """Daily candle fetching with local caching.
 
-Toss is the default source; KIS (source="kis") is available as an
-alternative for the same domestic symbols. Either API caps each request at
+KIS is the default source (the signal path uses it); Toss (source="toss")
+is available as an alternative for the same domestic symbols. Either API caps each request at
 100 candles and rate-limits aggressively, so we fetch once, store on disk,
 and afterwards only pull the new days. KIS rows are normalised to the Toss
 field names at fetch time, so the cache format and every downstream
@@ -29,7 +29,7 @@ KIS_WINDOW_DAYS = 200
 log = logging.getLogger(__name__)
 
 
-def _cache_path(symbol: str, source: str = "toss") -> Path:
+def _cache_path(symbol: str, source: str = "kis") -> Path:
     base = CACHE_DIR if source == "toss" else CACHE_DIR / source
     return base / f"{symbol}.json"
 
@@ -131,14 +131,14 @@ def fetch_kis(client, symbol: str, days: int = 260,
     return out[:days]
 
 
-def load_cached(symbol: str, source: str = "toss") -> list[dict]:
+def load_cached(symbol: str, source: str = "kis") -> list[dict]:
     path = _cache_path(symbol, source)
     if not path.exists():
         return []
     return json.loads(path.read_text())
 
 
-def save(symbol: str, candles: list[dict], source: str = "toss") -> None:
+def save(symbol: str, candles: list[dict], source: str = "kis") -> None:
     path = _cache_path(symbol, source)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(candles, ensure_ascii=False), encoding="utf-8")
@@ -147,16 +147,16 @@ def save(symbol: str, candles: list[dict], source: str = "toss") -> None:
 def get(client, symbol: str, days: int = 260,
         today: date | None = None,
         include_today: bool = False,
-        source: str = "toss") -> list[dict]:
+        source: str = "kis") -> list[dict]:
     """Return daily candles, newest first.
 
     Today's candle is excluded by default because it is still forming
     during market hours; the caller passes include_today=True once the
     session has closed and the candle is final.
 
-    source="toss" (default) uses a TossClient; source="kis" uses a
-    KisClient and the same symbol, cached separately under data/candles/kis
-    so the two never mix.
+    source="kis" (default) uses a KisClient, cached under data/candles/kis;
+    source="toss" uses a TossClient and the same symbol, cached separately
+    under data/candles so the two never mix.
     """
     today = today or datetime.now(KST).date()
     today_str = today.isoformat()

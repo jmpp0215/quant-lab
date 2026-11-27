@@ -111,3 +111,13 @@ def test_get_kis_excludes_today_unless_asked(tmp_path, monkeypatch):
     incl = candles.get(FakeKisClient(_hist(30)), "102110", days=10,
                        today=today, include_today=True, source="kis")
     assert incl[0]["timestamp"][:10] == "2026-09-10"
+
+
+def test_get_defaults_to_kis(tmp_path, monkeypatch):
+    monkeypatch.setattr(candles, "CACHE_DIR", tmp_path)
+
+    candles.get(FakeKisClient(_hist(30)), "102110", days=10,
+                today=date(2026, 9, 10))
+
+    assert (tmp_path / "kis" / "102110.json").exists()
+    assert not (tmp_path / "102110.json").exists()
