@@ -209,6 +209,15 @@
 
 형식: `### 날짜 — 작업자` 다음에 한 일, 커밋, 다음 사람이 알아야 할 것.
 
+### 2026-12-01 — 사용자 + Claude (§82 호가단위 연구, 새 트랙 `research/tick_size.md`)
+- 사용자 요청: 상대 호가단위(tick / 가격)가 미시구조·수익률에 주는 영향(H1~H4). 사전 등록 `95fd2bf`, 결과 `6494f61`(A), `f2ea450`(B·C), `7a1b8a0`(D), 그리고 이 커밋(E와 종합 판정).
+- 판정: H1 지지(D의 `zero_ret`은 평행 추세 의심 표시), H2 추정식 수준에서 지지, H3 유지(최소 검출 효과 월 0.7%), H4 판단 불가(`zero_ret`는 경계 불연속, `cs`는 아님). 실거래는 바뀌지 않음.
+- 이 트랙은 코드를 `scratch/`가 아니라 `research/tick_size/`에 두고 커밋했다(사용자 요청). 중간 자료는 `scratch/tick_size/`(패널, 분봉 DB)에 있다.
+- `.venv`에 연구용 라이브러리를 설치했다: statsmodels, scipy, nbformat, nbconvert, ipykernel(`research/tick_size/requirements.txt`). 실거래 `requirements.txt`는 그대로다.
+- 데이터 함정(다음 연구에도 해당): `pead_price_raw`의 수정 OHLC는 원 단위로 반올림돼 있어서, 원주가로 되돌리면 고가·저가가 격자에서 벗어난다. 거래량도 수정 기준이라 r로 나눠야 한다(`research/tick_size/panel.py`).
+  KIS 과거 분봉(FHKST03010230)은 약 1년치만 나온다.
+- 남은 일: 노트북 `research/tick_size/tick_size.ipynb`와 `report.md` 정리(5단계, 사용자 확인 뒤).
+
 ### 2026-11-27 — 사용자 + Claude (캔들 기본 소스 KIS로, Toss 캐시 삭제)
 - 확인: 모멘텀 순위는 KIS 수정주가로 계산되고, 캐시는 매번 전체 구간을 다시 받아 덮어쓰므로 분배가 반영된다.
   497880은 분배락일 수익률이 0.00~+0.05%, 379790은 2025-12-30에 분배율 3.08%인데 락일 수익률 +0.23%였다.

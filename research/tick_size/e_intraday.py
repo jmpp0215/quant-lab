@@ -16,6 +16,7 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
+import matplotlib.ticker  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 import statsmodels.api as sm  # noqa: E402
@@ -148,6 +149,9 @@ def plot(m: pd.DataFrame) -> None:
         bins = m.assign(bin=pd.qcut(m.log_rt, 12, labels=False)).groupby("bin").agg(x=("rt", "median"), y=(y, "mean"))
         ax.plot(bins.x * 100, bins.y * k, "o-", color="#c0582b", ms=4, label="12-bin mean")
         ax.set_xscale("log")
+        ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+        ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+        ax.set_xticks([0.05, 0.1, 0.2, 0.3])
         ax.set_xlabel("relative tick (%, log; previous close)")
         ax.set_ylabel(lab)
         ax.grid(alpha=0.3)
