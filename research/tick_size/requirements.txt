@@ -1,0 +1,6 @@
+# Research-only extras for research/tick_size (installed into the repo .venv 2026-12-01; not needed by live trading)
+statsmodels==0.15.0
+scipy==1.18.1
+nbformat==5.11.1
+nbconvert==7.17.2
+ipykernel==7.4.0

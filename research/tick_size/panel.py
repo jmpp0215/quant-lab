@@ -66,7 +66,19 @@ def build() -> tuple[pd.DataFrame, dict]:
     stats["dropped_off_grid_symbols"] = sorted(bad)
     stats["dropped_off_grid_rows"] = int((~p.on_grid & ~p.symbol.isin(bad)).sum())
     keep = ~p.symbol.isin(bad) & p.on_grid
-    p, stored_close = p[keep], stored_close[keep]
+    p, stored_close = p[keep].copy(), stored_close[keep]
+
+    # Restored O/H/L inherit the stored series' won rounding (up to 0.5 x r won), so they fall off the grid and
+    # can end up below the exact raw close. Snap them to the tick grid where that error is under half a tick
+    # (r < tick); otherwise the day's range is unknowable and the row is flagged.
+    restored = ~np.isclose(p.r, 1.0, rtol=1e-3)
+    for c in ["open", "high", "low"]:
+        t = tick_size(p[c], p.date)
+        p[c] = np.where(restored, np.round(p[c] / t) * t, p[c])
+    p["high"] = p[["high", "open", "close"]].max(axis=1)
+    p["low"] = p[["low", "open", "close"]].min(axis=1)
+    p["ohlc_imprecise"] = (restored & (p.r >= p.tick)) | (p.low <= 0)
+    stats["ohlc_imprecise_rows"] = int(p.ohlc_imprecise.sum())
 
     # Market cap at t from the latest filing strictly before t, carried across later splits:
     # raw_t x shares_t = stored_t x (shares_filing x r_filing) while only splits/merges happen.
@@ -96,8 +108,9 @@ def build() -> tuple[pd.DataFrame, dict]:
     p["exits_early"] = last < pd.Timestamp(END) - pd.Timedelta(days=14)
 
     p = p.sort_values(["symbol", "date"]).reset_index(drop=True)
-    cols = ["date", "symbol", "open", "high", "low", "close", "volume", "trading_value", "tick", "mcap",
-            "sector", "is_pref", "exits_early"]
+    p["adj_close"] = p.stored_close  # split-adjusted as of the backfill: use for returns, never for ticks
+    cols = ["date", "symbol", "open", "high", "low", "close", "adj_close", "volume", "trading_value", "tick", "mcap",
+            "sector", "is_pref", "exits_early", "ohlc_imprecise"]
     p = p[cols]
     stats.update(rows_out=len(p), symbols_out=p.symbol.nunique(),
                  mcap_missing_rows=float(p.mcap.isna().mean()),
