@@ -21,6 +21,7 @@ git show 50543d4:quant/pead/RESEARCH_LOG.md        # 분할 직전의 원본 전
 - [market_regime.md](market_regime.md) — 시장 국면·타이밍: 시장 폭, 밸류에이션, 정치 일정과 이후 코스피
 - [value_spread.md](value_spread.md) — 가치 스프레드: 가치 스프레드와 이후 PBR 성과, 입금 배분
 - [cross.md](cross.md) — 여러 트랙에 걸친 기록: 전략 조합, 실거래 대 백테스트, 일괄 재실행, 세션 요약
+- [tick_size.md](tick_size.md) — 호가단위: 상대 호가단위와 미시구조·수익률(코드·그림·보고서는 [tick_size/](tick_size/))
 
 ## 분할 후 쓰는 법
 
@@ -119,6 +120,7 @@ git show 50543d4:quant/pead/RESEARCH_LOG.md        # 분할 직전의 원본 전
 | §79 | [pbr.md](pbr.md) | 경연 1위 점수(carbon four_pillar_orth)를 실전 PBR 규칙에 얹기 — 사전 등록 (2026-11-27, 결과 전 기록, 연구 전용) |
 | §80 | [pbr.md](pbr.md) | §79 T1 틸트 전향 기록 — 실전 옆에 기록만 — 사전 등록 (2026-11-27, 기록 시작 전, 연구 전용) |
 | §81 | [pbr.md](pbr.md) | 경연 2위 점수(jongmin ridge24)를 실전 PBR 규칙에 얹기, carbon과 맞대결 — 사전 등록 (2026-11-27, 결과 전 기록, 연구 전용) |
+| §82 | [tick_size.md](tick_size.md) | 상대 호가단위(tick / 가격)가 KOSPI 미시구조와 수익률에 주는 영향 — 사전 등록 (2026-12-01, 결과 전 기록, 연구 전용) |
 | — | [pead_early.md](pead_early.md) | 결론 |
 | — | [value_spread.md](value_spread.md) | 57~60 종합 — §36·§46·§48 결론 수정 (2026-11-17) |
 | — | [cross.md](cross.md) | 신주 발행 정정 일괄 재실행 (2026-11-22) |
@@ -136,6 +138,7 @@ git show 50543d4:quant/pead/RESEARCH_LOG.md        # 분할 직전의 원본 전
 | §77 | `momproxy/s77.py`(백테스트), `momproxy/s77_fwd.py`(전향, 2027-12), `momproxy/out/s77_*.txt` |
 | §79 | `pbr_carbon79/s79.py`, `pbr_carbon79/s79_out.txt` |
 | §81 | `pbr_ridge81/s81.py`, `pbr_ridge81/s81_out.txt` |
+| §82 | 코드는 레포의 `research/tick_size/*.py`(커밋됨), 중간 자료·출력은 `scratch/tick_size/` |
 
 ## 0. 이 로그를 쓰는 법 (2026-11-22 정리)
 
