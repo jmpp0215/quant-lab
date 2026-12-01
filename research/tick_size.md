@@ -173,7 +173,7 @@
 `ticks.py`(호가 표), `panel.py`(패널), `metrics.py`(지표), `a_cross.py`, `b_rdd.py`, `c_event.py`, `d_did.py`, `e_intraday.py`, `costs.py`가 있다(파일 이름은 예정).
 중간 자료와 텍스트 출력은 `scratch/tick_size/`(`out/*.txt`)에, 그림은 `research/tick_size/plots/`에, 노트북은 `research/tick_size/tick_size.ipynb`에, 종합은 `research/tick_size/report.md`에 둔다.
 
-**결과 A — 횡단면 (2026-12-01)** — 사전 등록 `95fd2bf`. 출력 `scratch/tick_size/out/a_cross.txt`, 그림 `research/tick_size/plots/a_rt_vs_change.png`, `a_rt_vs_spread.png`.
+**결과 A — 횡단면 (2026-12-01)** — 사전 등록 `4ad2ed0`. 출력 `scratch/tick_size/out/a_cross.txt`, 그림 `research/tick_size/plots/a_rt_vs_change.png`, `a_rt_vs_spread.png`.
 
 등록과 달라진 점(모두 결과를 보기 전, 데이터 점검 단계에서 정함):
 - **복원한 O/H/L을 호가 격자에 맞췄다.** 저장된 수정 OHLC는 원 단위로 반올림돼 있어서, r을 곱하면 격자에서 벗어나고 고가가 원주가 종가보다 낮아지는 날이 생겼다(유효일 2,202일).
