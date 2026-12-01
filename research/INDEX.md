@@ -138,7 +138,7 @@ git show 50543d4:quant/pead/RESEARCH_LOG.md        # 분할 직전의 원본 전
 | §77 | `momproxy/s77.py`(백테스트), `momproxy/s77_fwd.py`(전향, 2027-12), `momproxy/out/s77_*.txt` |
 | §79 | `pbr_carbon79/s79.py`, `pbr_carbon79/s79_out.txt` |
 | §81 | `pbr_ridge81/s81.py`, `pbr_ridge81/s81_out.txt` |
-| §82 | 코드는 레포의 `research/tick_size/*.py`(커밋됨), 중간 자료·출력은 `scratch/tick_size/` |
+| §82 | 코드는 레포의 `research/tick_size/*.py`(커밋됨), 보고서 `report.md`, 노트북 `tick_size.ipynb`, 중간 자료·출력은 `scratch/tick_size/` |
 
 ## 0. 이 로그를 쓰는 법 (2026-11-22 정리)
 

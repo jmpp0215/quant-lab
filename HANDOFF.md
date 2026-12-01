@@ -216,7 +216,7 @@
 - `.venv`에 연구용 라이브러리를 설치했다: statsmodels, scipy, nbformat, nbconvert, ipykernel(`research/tick_size/requirements.txt`). 실거래 `requirements.txt`는 그대로다.
 - 데이터 함정(다음 연구에도 해당): `pead_price_raw`의 수정 OHLC는 원 단위로 반올림돼 있어서, 원주가로 되돌리면 고가·저가가 격자에서 벗어난다. 거래량도 수정 기준이라 r로 나눠야 한다(`research/tick_size/panel.py`).
   KIS 과거 분봉(FHKST03010230)은 약 1년치만 나온다.
-- 남은 일: 노트북 `research/tick_size/tick_size.ipynb`와 `report.md` 정리(5단계, 사용자 확인 뒤).
+- 종합 보고서 `research/tick_size/report.md`와 실행된 노트북 `research/tick_size/tick_size.ipynb`(출력·그림 포함, `scratch/tick_size/out/`을 읽음)까지 마쳤다. 이 트랙에 남은 일은 없다.
 
 ### 2026-11-27 — 사용자 + Claude (캔들 기본 소스 KIS로, Toss 캐시 삭제)
 - 확인: 모멘텀 순위는 KIS 수정주가로 계산되고, 캐시는 매번 전체 구간을 다시 받아 덮어쓰므로 분배가 반영된다.
