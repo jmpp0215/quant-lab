@@ -121,6 +121,7 @@ git show 50543d4:quant/pead/RESEARCH_LOG.md        # 분할 직전의 원본 전
 | §80 | [pbr.md](pbr.md) | §79 T1 틸트 전향 기록 — 실전 옆에 기록만 — 사전 등록 (2026-11-27, 기록 시작 전, 연구 전용) |
 | §81 | [pbr.md](pbr.md) | 경연 2위 점수(jongmin ridge24)를 실전 PBR 규칙에 얹기, carbon과 맞대결 — 사전 등록 (2026-11-27, 결과 전 기록, 연구 전용) |
 | §82 | [tick_size.md](tick_size.md) | 상대 호가단위(tick / 가격)가 KOSPI 미시구조와 수익률에 주는 영향 — 사전 등록 (2026-12-01, 결과 전 기록, 연구 전용) |
+| §83 | [momentum_etf.md](momentum_etf.md) | 금 ETF를 132030(선물·환헤지)에서 411060(KRX 금현물·환노출)으로 바꾸기 — 사전 등록 (2026-12-01, 데이터 수집 전·결과 전 기록, 연구 전용) |
 | — | [pead_early.md](pead_early.md) | 결론 |
 | — | [value_spread.md](value_spread.md) | 57~60 종합 — §36·§46·§48 결론 수정 (2026-11-17) |
 | — | [cross.md](cross.md) | 신주 발행 정정 일괄 재실행 (2026-11-22) |
@@ -139,6 +140,7 @@ git show 50543d4:quant/pead/RESEARCH_LOG.md        # 분할 직전의 원본 전
 | §79 | `pbr_carbon79/s79.py`, `pbr_carbon79/s79_out.txt` |
 | §81 | `pbr_ridge81/s81.py`, `pbr_ridge81/s81_out.txt` |
 | §82 | 코드는 레포의 `research/tick_size/*.py`(커밋됨), 보고서 `report.md`, 노트북 `tick_size.ipynb`, 중간 자료·출력은 `scratch/tick_size/` |
+| §83 | `momproxy/s83.py`, `momproxy/out/s83_*.txt` |
 
 ## 0. 이 로그를 쓰는 법 (2026-11-22 정리)
 
