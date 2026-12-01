@@ -6,6 +6,7 @@ import logging
 import os
 import random
 import time
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -687,6 +688,42 @@ class KisClient:
             },
         )
 
+    def account_assets(self) -> dict:
+        """Whole-account assets by product type (투자계좌자산현황조회, tr_id:
+        CTRP6548R) - the only endpoint found that shows products outside the
+        stock balances, e.g. a USD 발행어음. See ASSET_ROW_* for the rows."""
+        return self.get(
+            "/uapi/domestic-stock/v1/trading/inquire-account-balance",
+            tr_id="CTRP6548R",
+            params={"CANO": self.cano, "ACNT_PRDT_CD": self.acnt_prdt_cd,
+                    "INQR_DVSN_1": "", "BSPR_BF_DT_APLY_YN": ""},
+        )
+
+
+# CTRP6548R output1 rows, by position: the response has no product name or
+# currency field, and no query option adds one (all INQR_DVSN_1 x
+# BSPR_BF_DT_APLY_YN combinations returned the same 20 rows, 2026-12-01).
+# Rows below were identified live on 2026-12-01 by matching amounts:
+ASSET_ROW_OVERSEAS_STOCK = 8   # = CTRP6504R evlu_amt_smtl_amt (27,971,927)
+ASSET_ROW_FOREIGN_CASH = 16    # = CTRP6504R frcr_evlu_tota (2,099,337)
+ASSET_ROW_KRW_CASH = 17        # = tot_dncl_amt, kis-main's cash (588,687)
+ASSET_ROW_TOTAL = 19           # = output2.tot_asst_amt (33,994,201)
+# Rows holding USD products the balance endpoints don't show, in KRW at
+# today's rate - row 7 is the 외화발행어음 수시물: $2,500 bought 2026-12-01
+# = 3,334,250 at 1,333.7. Folded into kis-main-overseas cash, which the
+# tracker already treats as USD (moves with the rate, not a transfer).
+ASSET_ROWS_USD = (7,)
+# Domestic stocks are among the remaining rows (which one is unverified - no
+# domestic stock was held on 2026-12-01), so snapshot_main nets them out by
+# amount rather than by row.
+_ASSET_ROWS_COUNTED = {ASSET_ROW_OVERSEAS_STOCK, ASSET_ROW_FOREIGN_CASH,
+                       ASSET_ROW_KRW_CASH, ASSET_ROW_TOTAL, *ASSET_ROWS_USD}
+
+
+def _asset_rows(client: "KisClient") -> list[Decimal]:
+    return [Decimal(row["evlu_amt"])
+            for row in client.account_assets().get("output1", [])]
+
 
 def snapshot(client: "KisClient") -> storage.AccountSnapshot:
     """Current holdings and cash, in the common cross-broker shape.
@@ -728,6 +765,30 @@ def snapshot(client: "KisClient") -> storage.AccountSnapshot:
     total = Decimal(output2.get("tot_evlu_amt", "0"))
     return storage.AccountSnapshot(account=f"kis-{client.account}", currency="KRW",
                                    total=total, cash=cash, positions=positions)
+
+
+def snapshot_main(client: "KisClient") -> storage.AccountSnapshot:
+    """snapshot() plus any product CTRP6548R shows that no balance endpoint
+    does and ASSET_ROWS_USD doesn't claim (an OTC bond, RP, fund...).
+
+    Such an amount is added to total as KRW and reported as a warning every
+    day until its row is classified - currency can't be read from the
+    response. kis-main only: kis-isa keeps plain snapshot(), since its
+    snapshot feeds tranche sizing.
+    """
+    snap = snapshot(client)
+    try:
+        rows = _asset_rows(client)
+    except Exception as e:  # keep the balance-only snapshot rather than none
+        return replace(snap, warnings=(f"자산현황 조회 실패, 기타 금융상품 빠짐: {e}",))
+    other_rows = [i for i, v in enumerate(rows) if i not in _ASSET_ROWS_COUNTED and v]
+    # total - cash is the domestic stock value, which sits in one of those rows
+    other = sum(rows[i] for i in other_rows) - (snap.total - snap.cash)
+    if not other:
+        return snap
+    return replace(snap, total=snap.total + other, warnings=(
+        f"분류 안 된 금융상품 {other:,}원 (자산현황 줄 {other_rows}) 원화로 합산함, "
+        f"통화 분류 필요",))
 
 
 def snapshot_overseas(client: "KisClient") -> storage.AccountSnapshot:
@@ -777,13 +838,23 @@ def snapshot_overseas(client: "KisClient") -> storage.AccountSnapshot:
     # Since total is in KRW, cash should also be in KRW to make sense.
     stock_value_krw = Decimal(output3.get("evlu_amt_smtl_amt", "0"))
     cash = total - stock_value_krw
-    
+
+    # USD products (ASSET_ROWS_USD) count as USD cash.
+    warnings: tuple[str, ...] = ()
+    try:
+        rows = _asset_rows(client)
+        usd_products = sum((rows[i] for i in ASSET_ROWS_USD), Decimal("0"))
+    except Exception as e:  # keep the balance-only snapshot rather than none
+        usd_products = Decimal("0")
+        warnings = (f"자산현황 조회 실패, 외화 발행어음 빠짐: {e}",)
+
     return storage.AccountSnapshot(
         account=f"kis-{client.account}-overseas",
         currency="KRW",
-        total=total,
-        cash=cash,
-        positions=positions
+        total=total + usd_products,
+        cash=cash + usd_products,
+        positions=positions,
+        warnings=warnings,
     )
 
 

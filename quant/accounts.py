@@ -31,7 +31,7 @@ ACCOUNTS = {
     # Observed (snapshotted daily) but never traded by this strategy -
     # predates it and isn't tranche_init'd, so rebalance_run.py must
     # refuse it rather than relying on that as an accident of empty books.
-    "kis-main": {"client": _kis_main_client, "snapshot": kis_client.snapshot,
+    "kis-main": {"client": _kis_main_client, "snapshot": kis_client.snapshot_main,
                  "price": kis_client.batch_price, "broker": kis_client,
                  "buying_power": kis_client.available_cash,
                  "strategy": False, "tradable": False},

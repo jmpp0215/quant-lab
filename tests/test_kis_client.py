@@ -246,6 +246,9 @@ class StubOverseasClient:
             "tot_asst_amt": "33712224", "evlu_amt_smtl_amt": "28141686",
             "frcr_evlu_tota": "4981851", "tot_dncl_amt": "588687"}}
 
+    def account_assets(self):
+        return assets_response({})
+
 
 class TestSnapshotOverseas:
     def test_shared_krw_deposit_is_left_to_the_domestic_snapshot(self):
@@ -261,6 +264,90 @@ class TestSnapshotOverseas:
         from quant import kis_client
         [p] = kis_client.snapshot_overseas(StubOverseasClient()).positions
         assert (p["cost"], p["cost_krw"]) == ("296.67000", "449010")
+
+
+def assets_response(amounts: dict[int, int]) -> dict:
+    """CTRP6548R output1: 20 rows, evlu_amt set for the given row indexes."""
+    return {"output1": [{"evlu_amt": str(amounts.get(i, 0))} for i in range(20)]}
+
+
+class StubAssetsOverseasClient(StubOverseasClient):
+    def __init__(self, assets):
+        self._assets = assets
+
+    def account_assets(self):
+        if isinstance(self._assets, Exception):
+            raise self._assets
+        return self._assets
+
+
+class TestSnapshotOverseasUsdProducts:
+    def test_usd_note_counts_as_usd_cash(self):
+        # 2026-12-01 live: $2,500 외화발행어음 shows only in CTRP6548R row 7
+        # (3,334,250 = 2,500 x 1,333.7), in no balance endpoint.
+        from quant import kis_client
+        snap = kis_client.snapshot_overseas(StubAssetsOverseasClient(
+            assets_response({7: 3334250, 8: 28141686, 16: 4981851, 17: 588687})))
+        assert str(snap.total) == str(33123537 + 3334250)
+        assert str(snap.cash) == str(4981851 + 3334250)
+        assert snap.warnings == ()
+
+    def test_assets_failure_keeps_balance_snapshot_and_warns(self):
+        from quant import kis_client
+        snap = kis_client.snapshot_overseas(
+            StubAssetsOverseasClient(RuntimeError("boom")))
+        assert str(snap.total) == "33123537"
+        assert len(snap.warnings) == 1
+
+
+class StubMainClient(StubHoldingsClient):
+    account = "main"
+
+    def __init__(self, output2, assets):
+        super().__init__(output2)
+        self._assets = assets
+
+    def account_assets(self):
+        if isinstance(self._assets, Exception):
+            raise self._assets
+        return self._assets
+
+
+class TestSnapshotMain:
+    CASH_ONLY = {"prvs_rcdl_excc_amt": "588687", "tot_evlu_amt": "588687"}
+    # USD note, overseas stock, foreign cash, KRW cash: all counted elsewhere
+    COUNTED = {7: 3334250, 8: 27971927, 16: 2099337, 17: 588687, 19: 33994201}
+
+    def snap(self, output2, amounts):
+        from quant import kis_client
+        return kis_client.snapshot_main(
+            StubMainClient(output2, assets_response(amounts)))
+
+    def test_nothing_uncounted_leaves_snapshot_unchanged(self):
+        snap = self.snap(self.CASH_ONLY, self.COUNTED)
+        assert (str(snap.total), str(snap.cash)) == ("588687", "588687")
+        assert snap.warnings == ()
+
+    def test_domestic_stocks_row_is_netted_out(self):
+        # stock value 1,000,000 sits in some unclassified row - already in
+        # snapshot()'s total via tot_evlu_amt, so nothing is added
+        snap = self.snap({"prvs_rcdl_excc_amt": "588687", "tot_evlu_amt": "1588687"},
+                         {**self.COUNTED, 0: 1000000})
+        assert str(snap.total) == "1588687"
+        assert snap.warnings == ()
+
+    def test_unknown_product_added_as_krw_and_warned(self):
+        snap = self.snap(self.CASH_ONLY, {**self.COUNTED, 2: 5000000})
+        assert str(snap.total) == str(588687 + 5000000)
+        assert str(snap.cash) == "588687"
+        assert "[2]" in snap.warnings[0]
+
+    def test_assets_failure_keeps_balance_snapshot_and_warns(self):
+        from quant import kis_client
+        snap = kis_client.snapshot_main(
+            StubMainClient(self.CASH_ONLY, RuntimeError("boom")))
+        assert str(snap.total) == "588687"
+        assert len(snap.warnings) == 1
 
 
 class StubDividendClient:

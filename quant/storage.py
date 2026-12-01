@@ -33,6 +33,9 @@ class AccountSnapshot:
     total: Decimal
     cash: Decimal
     positions: list[dict]   # [{"symbol", "name", "qty", "price"}, ...]
+    # Problems found while taking the snapshot that didn't stop it (daily.py
+    # reports them with the account's health-check problems). Not stored.
+    warnings: tuple[str, ...] = ()
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS runs (

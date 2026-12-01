@@ -468,8 +468,8 @@ def main() -> int:
                     storage.save_portfolio(conn, trade_date, account_name,
                                            snap.currency, snap.total,
                                            snap.cash, snap.positions)
-                    problems = check_account_health(conn, account_name,
-                                                     snap, trade_date)
+                    problems = list(snap.warnings) + check_account_health(
+                        conn, account_name, snap, trade_date)
                 if problems:
                     msg = "; ".join(problems)
                     log.error("%s: %s", account_name, msg)
