@@ -120,7 +120,7 @@ EARNINGS_EVENTS = [
 ]
 
 ISA_ACCOUNT = "kis-isa"   # tax-free dividends, ISA limits
-CASHFLOW_ACCOUNTS = ("kis-isa", "kis-main", "kis-main-overseas", "toss-bot")
+CASHFLOW_ACCOUNTS = ("kis-isa", "kis-main", "kis-main-overseas", "toss-bot", "hana")
 # Accounts without a strategy backtest get a range from their current
 # holdings' own history over this many years (price_history.py's cache).
 HOLDING_YEARS = 10
@@ -143,7 +143,14 @@ NEWS_DIR = storage.DB_PATH.parent / "news_risk"
 CNN_FG = storage.DB_PATH.parent / "fear_greed" / "cnn.csv"
 
 LABELS = {"kis-isa": "ISA (KIS)", "kis-main": "KIS 국내",
-          "kis-main-overseas": "KIS 해외", "toss-bot": "토스"}
+          "kis-main-overseas": "KIS 해외", "toss-bot": "토스",
+          "hana": "하나증권 (수동)"}
+
+# Performance is judged separately for what runs on rules and what is
+# picked by hand (user, 2026-12-02): a good rule-based result shouldn't
+# hide a bad discretionary one, or the other way round.
+PERFORMANCE_GROUPS = [("전략 (ISA+토스)", ("kis-isa", "toss-bot")),
+                      ("재량 (해외+하나+KIS 국내)", ("kis-main-overseas", "hana", "kis-main"))]
 
 
 def _num(d: Decimal | None) -> float | None:
@@ -711,6 +718,10 @@ def build(conn: sqlite3.Connection, today: date) -> dict:
         "accounts": _account_risk(own_by_account, value_by_account),
         # A cash-only account (vol under 1%) has nothing to regress.
         "performance": [p for p in [_performance("전체", index)] + [
+            _performance(label, tracker.growth_index(
+                {a: by_account[a] for a in group if a in by_account},
+                {a: deposits[a] for a in group if a in by_account}))
+            for label, group in PERFORMANCE_GROUPS] + [
             _performance(LABELS.get(a, a), own_by_account[a]) for a in own_by_account]
             if p and (p["label"] == "전체" or (p["vol"] or 0) >= 0.01)],
         "expected": _expected(value_by_account)

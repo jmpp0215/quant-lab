@@ -7,13 +7,14 @@ share one factory object (see daily.py's identity-keyed client cache) so
 they authenticate once, not twice, for the same KIS account.
 """
 
-from quant import kis_client, toss_client
+from quant import kis_client, manual_account, toss_client
 from quant.kis_client import KisClient
 from quant.toss_client import TossClient
 
 DEFAULT_ACCOUNT = "kis-isa"
 
 _kis_main_client = lambda: KisClient("main")
+_kis_isa_client = lambda: KisClient("isa")
 
 # "broker" is the module implementing quant/broker.py's execution
 # interface for that account - executor is handed it and never touches a
@@ -50,10 +51,18 @@ ACCOUNTS = {
                           "buying_power": None,
                           "strategy": False, "tradable": False,
                           "snapshot_slot": "morning"},
-    "kis-isa": {"client": lambda: KisClient("isa"), "snapshot": kis_client.snapshot,
+    "kis-isa": {"client": _kis_isa_client, "snapshot": kis_client.snapshot,
                 "price": kis_client.batch_price, "broker": kis_client,
                 "buying_power": kis_client.available_cash,
                 "strategy": True, "tradable": True},
+    # 하나증권: no API usable here (1Q Open API is a Windows install), so
+    # holdings are hand-entered in data/manual_accounts.json and priced
+    # through the ISA account's KIS quotes - the same client object, so
+    # daily.py's client cache doesn't authenticate again.
+    "hana": {"client": _kis_isa_client,
+             "snapshot": lambda client: manual_account.snapshot("hana", client),
+             "price": kis_client.batch_price, "broker": None, "buying_power": None,
+             "strategy": False, "tradable": False},
 }
 
 

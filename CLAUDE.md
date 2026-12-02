@@ -14,7 +14,8 @@ Trading is multi-account (`quant/accounts.py`): `kis-isa` (a KIS ISA account) is
 primary strategy account and the default for every script; `toss-bot` (Toss) is a
 sandbox account for ad hoc execution-path trials, off the regular tranche schedule;
 `kis-main`/`kis-main-overseas` are observed (snapshotted daily) but never traded by
-this strategy. See `RUNBOOK.md` for the current live-trading status per account.
+this strategy; `hana` (하나증권, no usable API) is hand-entered in `data/manual_accounts.json` and
+priced daily through KIS quotes (`quant/manual_account.py`). See `RUNBOOK.md` for the current live-trading status per account.
 
 ## Commands
 
@@ -55,7 +56,8 @@ Changing strategy behavior almost always means editing constants here, not logic
 **Module responsibilities:**
 | Module | Responsibility |
 |---|---|
-| `accounts.py` | Account registry (`toss-bot`, `kis-isa`, `kis-main`, `kis-main-overseas`) — which client/broker/snapshot backs each, `--account` flag parsing, default account |
+| `accounts.py` | Account registry (`toss-bot`, `kis-isa`, `kis-main`, `kis-main-overseas`, `hana`) — which client/broker/snapshot backs each, `--account` flag parsing, default account |
+| `manual_account.py` | Snapshot of a hand-entered account (holdings/cash from `data/manual_accounts.json`, valued at KIS quotes) |
 | `broker.py` | The execution interface every broker module (`toss_client`, `kis_client`) implements — dataclasses only, no logic |
 | `toss_client.py` | REST client for Toss — token caching, 429 backoff, error envelope parsing |
 | `kis_client.py` | REST client for KIS (한국투자증권) — backs `kis-isa`/`kis-main`; domestic + overseas endpoints, per-account credentials |
