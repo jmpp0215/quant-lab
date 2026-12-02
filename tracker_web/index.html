@@ -376,6 +376,7 @@ section[hidden] { display: none; }
       <div id="stress"></div></div>
     <div class="card"><h2>유동성</h2><div id="liquidity"></div></div>
     <div class="card"><h2>계좌별 리스크</h2><div class="sub" id="acctRiskSub"></div><div id="acctRisk"></div></div>
+    <div class="card"><h2>성과 지표</h2><div class="sub" id="perfSub"></div><div id="perf"></div></div>
     <div class="card"><h2>고점 대비 낙폭</h2><div class="chart" id="chartDD"></div></div>
     <div class="card"><h2>보유 비중</h2><div class="sub">전 계좌 합산, 해외는 원화 환산</div>
       <div class="bars" id="holdings"></div></div>
@@ -836,6 +837,7 @@ function render() {
   renderBars($("holdings"), r.holdings);
   renderExposure(r.exposure);
   renderAccountRisk(r.accounts);
+  renderPerformance(r.performance || []);
   renderExpected(r.expected);
   renderLiquidity(r.liquidity);
   renderStress(r.stress);
@@ -952,6 +954,43 @@ function divergingBars(host, items) {
     v.textContent = `${arrow(Math.round(it.amount))}${man(Math.abs(it.amount))}`;
     row.append(n, t, v); host.append(row);
   }
+}
+
+// Sharpe/Sortino and the two-factor regression (quant/tracker.performance)
+// per account. Alpha is shown with its t-stat; under |t| 2 it is greyed out
+// because it can't be told from luck.
+function renderPerformance(rows) {
+  const host = $("perf"); host.textContent = "";
+  if (!rows.length) { emptyState(host, "기록이 더 쌓여야 계산할 수 있어요."); return; }
+  const freq = rows[0].freq === "monthly" ? "월간" : "일간";
+  $("perfSub").textContent = `${freq} 수익률 ${rows[0].n}개 기준 (${rows[0].start} ~ ${rows[0].end}) · `
+    + "초과수익 = 현금성(CD·MMF) 대비 · 베타는 코스피200·나스닥100 동시 회귀";
+  const table = document.createElement("table"); table.className = "fx";
+  const th = table.createTHead().insertRow();
+  for (const h of ["계좌", "샤프", "소르티노", "β 코스피", "β 나스닥", "알파 (t)", "R²"]) {
+    const c = document.createElement("th"); c.textContent = h; th.append(c);
+  }
+  const num = (v, d = 2) => v == null ? "—" : v.toFixed(d);
+  const body = table.createTBody();
+  for (const p of rows) {
+    const tr = body.insertRow();
+    tr.insertCell().textContent = p.label;
+    tr.insertCell().textContent = num(p.sharpe);
+    tr.insertCell().textContent = num(p.sortino);
+    tr.insertCell().textContent = num(p.beta["코스피200"]);
+    tr.insertCell().textContent = num(p.beta["나스닥100"]);
+    const al = tr.insertCell();
+    al.textContent = p.alpha == null ? "—" : `${pct(p.alpha, 0)} (${num(p.alpha_t, 1)})`;
+    if (p.alpha_t != null && Math.abs(p.alpha_t) < 2) al.style.color = "var(--text-3)";
+    tr.insertCell().textContent = num(p.r2);
+  }
+  host.append(table);
+  const note = document.createElement("p"); note.className = "fx-note";
+  note.textContent = "샤프 = 위험 1단위당 초과수익 · 소르티노 = 하락 변동성만 위험으로 본 샤프 · "
+    + "알파 = 시장으로 설명 안 되는 연 초과수익, t 절댓값 2 미만(회색)은 우연과 구분 안 됨 · "
+    + "R² = 수익 변동 중 지수로 설명되는 비율 · "
+    + (freq === "일간" ? "12개월이 쌓이면 월간으로 바뀜(일간은 해외 종목의 시차 때문에 나스닥 베타가 낮게 나옴)" : "월말 기준");
+  host.append(note);
 }
 
 // Weight vs share of portfolio volatility per account, then the pairwise

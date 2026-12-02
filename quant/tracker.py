@@ -508,6 +508,102 @@ def account_risk(index: dict[str, list[tuple[str, Decimal]]],
     return out
 
 
+# performance() switches from daily to month-end returns once this many
+# monthly returns exist: daily beta understates overseas holdings, whose
+# close lands a session after the Korean benchmarks'.
+MONTHLY_MIN = 12
+
+
+def _solve(a: list[list[float]], b: list[float]) -> list[float] | None:
+    """a x = b by Gaussian elimination with partial pivoting; None if singular."""
+    n = len(b)
+    m = [row[:] + [b[i]] for i, row in enumerate(a)]
+    for c in range(n):
+        p = max(range(c, n), key=lambda r: abs(m[r][c]))
+        if abs(m[p][c]) < 1e-15:
+            return None
+        m[c], m[p] = m[p], m[c]
+        for r in range(n):
+            if r != c:
+                f = m[r][c] / m[c][c]
+                m[r] = [x - f * y for x, y in zip(m[r], m[c], strict=True)]
+    return [m[i][n] / m[i][i] for i in range(n)]
+
+
+def _perf(values: list[float], factors: dict[str, list[float]], cash: list[float],
+          periods: int) -> dict:
+    """Metrics from aligned level series (account index, factor and cash
+    levels), `periods` returns per year."""
+    def rets(s):
+        return [b / a - 1 for a, b in zip(s, s[1:], strict=False)]
+    r, rf = rets(values), rets(cash)
+    ex = [x - f for x, f in zip(r, rf, strict=True)]
+    n = len(r)
+    mean = sum(ex) / n
+    sd = (sum((x - mean) ** 2 for x in ex) / (n - 1)) ** 0.5
+    down = (sum(min(x, 0.0) ** 2 for x in ex) / n) ** 0.5
+    peak, mdd = values[0], 0.0
+    for v in values:
+        peak = max(peak, v)
+        mdd = min(mdd, v / peak - 1)
+    out = {"n": n, "cum": values[-1] / values[0] - 1,
+           "vol": sd * periods ** 0.5 if sd else None,
+           "sharpe": mean / sd * periods ** 0.5 if sd else None,
+           "sortino": mean / down * periods ** 0.5 if down else None,
+           "mdd": mdd, "beta": {}, "alpha": None, "alpha_t": None, "r2": None}
+    names = list(factors)
+    k = len(names) + 1
+    if n <= k + 2:
+        return out
+    fr = [rets(factors[f]) for f in names]
+    X = [[1.0] + [col[t] - rf[t] for col in fr] for t in range(n)]
+    xtx = [[sum(row[i] * row[j] for row in X) for j in range(k)] for i in range(k)]
+    xty = [sum(row[i] * y for row, y in zip(X, ex, strict=True)) for i in range(k)]
+    coef = _solve(xtx, xty)
+    inv0 = _solve(xtx, [1.0] + [0.0] * (k - 1))
+    if coef is None or inv0 is None:
+        return out
+    resid = [y - sum(c * x for c, x in zip(coef, row, strict=True)) for row, y in zip(X, ex, strict=True)]
+    ssr = sum(e * e for e in resid)
+    sst = sum((y - mean) ** 2 for y in ex)
+    se = (ssr / (n - k) * inv0[0]) ** 0.5
+    out["beta"] = dict(zip(names, coef[1:], strict=True))
+    out["alpha"] = coef[0] * periods
+    out["alpha_t"] = coef[0] / se if se else None
+    out["r2"] = 1 - ssr / sst if sst else None
+    return out
+
+
+def performance(index: list[tuple[str, Decimal]],
+                factors: dict[str, list[Decimal | None]],
+                cash: list[Decimal | None]) -> dict | None:
+    """Sharpe, Sortino, drawdown, and a multi-factor regression on excess returns.
+
+    index: the account's deposit-neutral growth index. factors: label ->
+    cumulative return on each index date (benchmark_series), the regressors;
+    cash: the same for the risk-free proxy. Dates missing any series are
+    dropped. Daily returns until MONTHLY_MIN month-end returns exist, then
+    month-end returns ("freq" says which). alpha is annualised (periods x
+    the intercept); alpha_t is its t-stat - below about 2 it can't be told
+    from luck. None with fewer than 5 usable dates.
+    """
+    rows = [(d, float(v), [float(s[i]) for s in factors.values()], float(cash[i]))
+            for i, (d, v) in enumerate(index)
+            if cash[i] is not None and all(s[i] is not None for s in factors.values())]
+    month_ends = [row for row, nxt in zip(rows, rows[1:] + [None], strict=True)
+                  if nxt is None or nxt[0][:7] != row[0][:7]]
+    if len(month_ends) - 1 >= MONTHLY_MIN:
+        rows, freq, periods = month_ends, "monthly", 12
+    else:
+        freq, periods = "daily", TRADING_DAYS
+    if len(rows) < 5:
+        return None
+    names = list(factors)
+    levels = {f: [1 + row[2][i] for row in rows] for i, f in enumerate(names)}
+    out = _perf([row[1] for row in rows], levels, [1 + row[3] for row in rows], periods)
+    return {"freq": freq, "start": rows[0][0], "end": rows[-1][0]} | out
+
+
 def days_to_exit(positions: list[dict], avg_value: dict[str, Decimal],
                  participation: Decimal = Decimal("0.10")) -> list[dict]:
     """Trading days to sell each position without exceeding `participation`

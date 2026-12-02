@@ -434,6 +434,77 @@ class TestAccountRisk:
         assert r["accounts"] == {} and r["portfolio_vol"] is None
 
 
+class TestPerformance:
+    @staticmethod
+    def dates(n, month_every=None):
+        """n dates; a new month every `month_every` dates if given."""
+        if month_every is None:
+            return [f"2026-01-{i + 1:02d}" for i in range(n)]
+        return [f"{2020 + (i // month_every) // 12}-{(i // month_every) % 12 + 1:02d}-{i % month_every + 1:02d}"
+                for i in range(n)]
+
+    @staticmethod
+    def levels(rets):
+        out, v = [1.0], 1.0
+        for r in rets:
+            v *= 1 + r
+            out.append(v)
+        return out
+
+    def test_recovers_known_betas_and_alpha(self):
+        k = [0.01, -0.02, 0.015, 0.005, -0.01, 0.02, -0.005, 0.01, 0.0, -0.015, 0.012, 0.003]
+        n = [0.004, 0.01, -0.012, 0.02, 0.006, -0.01, 0.015, -0.004, 0.008, 0.002, -0.006, 0.011]
+        acct = [0.001 + 0.5 * a + 0.3 * b for a, b in zip(k, n, strict=True)]   # cash flat
+        d = self.dates(len(k) + 1)
+        idx = list(zip(d, (D(v) for v in self.levels(acct)), strict=True))
+        cum = lambda rs: [D(v - 1) for v in self.levels(rs)]   # noqa: E731
+        p = tracker.performance(idx, {"k": cum(k), "n": cum(n)}, [D(0)] * len(d))
+
+        assert p["freq"] == "daily" and p["n"] == 12
+        assert p["beta"]["k"] == pytest.approx(0.5, abs=1e-9)
+        assert p["beta"]["n"] == pytest.approx(0.3, abs=1e-9)
+        assert p["alpha"] == pytest.approx(0.001 * 252, abs=1e-9)
+        assert p["r2"] == pytest.approx(1.0)
+
+    def test_sharpe_sortino_and_drawdown(self):
+        rets = [0.02, -0.01, 0.03, -0.02, 0.01]
+        d = self.dates(6)
+        idx = list(zip(d, (D(v) for v in self.levels(rets)), strict=True))
+        p = tracker.performance(idx, {}, [D(0)] * 6)
+        mean = sum(rets) / 5
+        sd = (sum((r - mean) ** 2 for r in rets) / 4) ** 0.5
+        down = ((0.01 ** 2 + 0.02 ** 2) / 5) ** 0.5
+        assert p["sharpe"] == pytest.approx(mean / sd * 252 ** 0.5)
+        assert p["sortino"] == pytest.approx(mean / down * 252 ** 0.5)
+        assert p["mdd"] == pytest.approx(-0.02)   # peak after +3%, then -2%
+
+    def test_excess_over_cash(self):
+        # Account earns exactly the cash rate: zero excess, so Sharpe ~0.
+        cash = [0.001] * 6
+        d = self.dates(7)
+        idx = list(zip(d, (D(v) for v in self.levels(cash)), strict=True))
+        p = tracker.performance(idx, {}, [D(v - 1) for v in self.levels(cash)])
+        assert p["cum"] == pytest.approx(1.001 ** 6 - 1)
+        assert p["sharpe"] is None or abs(p["sharpe"]) < 1e-6
+
+    def test_switches_to_month_ends(self):
+        rets = [0.01 if i % 3 else -0.005 for i in range(13 * 3 - 1)]
+        d = self.dates(13 * 3, month_every=3)   # 13 months, 3 dates each
+        idx = list(zip(d, (D(v) for v in self.levels(rets)), strict=True))
+        p = tracker.performance(idx, {}, [D(0)] * len(d))
+        assert p["freq"] == "monthly" and p["n"] == 12
+        assert p["end"] == d[-1]
+
+    def test_missing_benchmark_dates_dropped_and_too_short(self):
+        d = self.dates(6)
+        idx = list(zip(d, (D(1 + i / 100) for i in range(6)), strict=True))
+        k = [None, D(0), D(0.01), D(0.02), D(0.01), D(0.03)]
+        p = tracker.performance(idx, {"k": k}, [D(0)] * 6)
+        assert p["start"] == d[1] and p["n"] == 4
+        assert p["beta"] == {}            # too few points for a regression
+        assert tracker.performance(idx[:4], {}, [D(0)] * 4) is None
+
+
 class TestDaysToExit:
     def test_days_at_ten_percent_of_daily_value_slowest_first(self):
         rows = tracker.days_to_exit(

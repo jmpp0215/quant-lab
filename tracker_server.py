@@ -364,6 +364,21 @@ def _benchmarks(dates: list[str]) -> list[dict]:
     return out
 
 
+def _performance(label: str, index: list[tuple[str, Decimal]]) -> dict | None:
+    """Sharpe/Sortino/alpha/beta of one growth index (tracker.performance):
+    the first two BENCHMARKS are the factors, the last the risk-free proxy."""
+    dates = [d for d, _ in index]
+    series = {}
+    for symbol, name in BENCHMARKS:
+        path = CANDLE_DIR / f"{symbol}.json"
+        series[name] = tracker.benchmark_series(
+            json.loads(path.read_text()) if path.exists() else [], dates)
+    *factors, cash = BENCHMARKS
+    p = tracker.performance(index, {name: series[name] for _, name in factors},
+                            series[cash[1]])
+    return {"label": label} | p if p else None
+
+
 def _pbr_fills(conn: sqlite3.Connection, names: dict[str, str]) -> list[dict]:
     """Per PBR rebalance: fill outcome and slippage (pbr_slippage.measure,
     the same figures `python -m ...pbr_slippage` prints), newest first."""
@@ -694,6 +709,10 @@ def build(conn: sqlite3.Connection, today: date) -> dict:
         "holdings": [{"name": n, "weight": _num(w)} for n, w in weights],
         "exposure": exposure,
         "accounts": _account_risk(own_by_account, value_by_account),
+        # A cash-only account (vol under 1%) has nothing to regress.
+        "performance": [p for p in [_performance("전체", index)] + [
+            _performance(LABELS.get(a, a), own_by_account[a]) for a in own_by_account]
+            if p and (p["label"] == "전체" or (p["vol"] or 0) >= 0.01)],
         "expected": _expected(value_by_account)
         + _holding_expected(exp_rows, value_by_account, series, tickers, today.isoformat()),
         "stress": _stress(exp_rows, series, tickers),
