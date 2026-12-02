@@ -565,6 +565,11 @@ def build(conn: sqlite3.Connection, today: date) -> dict:
                                 Decimal("0")) for s in by_account.values()),
                           Decimal("0")))
     total = totals[-1] if totals else Decimal("0")
+    # An account whose first snapshot is the latest date (newly tracked, like
+    # hana on 2026-12-02) arrived rather than gained - leave it out of the
+    # day's change, as growth_index does.
+    arrived = sum((s[0][1] for s in by_account.values() if s and dates and s[0][0] == dates[-1]),
+                  Decimal("0"))
 
     series, tickers = price_history.load_all()
     exp_rows = tracker.exposures([
@@ -739,7 +744,7 @@ def build(conn: sqlite3.Connection, today: date) -> dict:
         "generated": today.isoformat(),
         "as_of": dates[-1] if dates else None,
         "total": _num(total),
-        "day_change": _num(totals[-1] - totals[-2]) if len(totals) > 1 else None,
+        "day_change": _num(totals[-1] - totals[-2] - arrived) if len(totals) > 1 else None,
         "time_weighted": _num(index[-1][1] - 1) if index else None,
         "accounts": account_rows,
         "history": [{"date": d, "total": _num(t), "index": _num(i)}
